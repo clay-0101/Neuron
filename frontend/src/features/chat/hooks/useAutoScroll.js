@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 /** Keeps a scroll container pinned to the bottom when content changes.
  * @param {unknown} dependency Value that changes when new content arrives.
@@ -6,9 +6,10 @@ import { useEffect, useRef } from "react";
  * @throws {never} Does not throw.
  */
 export function useAutoScroll(dependency) {
-  const endRef = useRef(null);
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  const scrollRef = useRef(null);
+  useLayoutEffect(() => {
+    const element = scrollRef.current;
+    element?.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
   }, [dependency]);
-  return endRef;
+  return scrollRef;
 }

@@ -15,5 +15,14 @@ export async function createMessage(input) {
  * @throws {Error} If the database query fails.
  */
 export async function findMessagesByConversationId(conversationId) {
-  return MessageModel.find({ conversation: conversationId });
+  return MessageModel.find({ conversation: conversationId }).sort({ createdAt: 1, _id: 1 });
+}
+
+/** Deletes all messages belonging to a conversation.
+ * @param {string} conversationId Conversation identifier.
+ * @returns {Promise<import("mongodb").DeleteResult>} Deletion result.
+ * @throws {Error} If the database query fails.
+ */
+export async function deleteMessagesByConversationId(conversationId) {
+  return MessageModel.deleteMany({ conversation: conversationId });
 }

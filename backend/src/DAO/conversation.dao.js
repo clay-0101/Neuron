@@ -19,6 +19,16 @@ export async function findConversationById(conversationId, userId) {
   return ConversationModel.findOne({ _id: conversationId, user: userId });
 }
 
+/** Deletes a conversation only when it belongs to the supplied user.
+ * @param {string} conversationId Conversation identifier.
+ * @param {string} userId Owner identifier.
+ * @returns {Promise<import("mongoose").HydratedDocument<unknown>|null>} Deleted conversation, if owned by the user.
+ * @throws {Error} If the database query fails.
+ */
+export async function deleteConversationById(conversationId, userId) {
+  return ConversationModel.findOneAndDelete({ _id: conversationId, user: userId });
+}
+
 /** Updates a conversation's activity dates for a newly persisted message.
  * @param {string} conversationId Conversation identifier.
  * @param {string} userId Owner identifier.
@@ -36,5 +46,5 @@ export async function updateConversationActivity(conversationId, userId, lastMes
 
 
 export async function findConversationByUserId(userId){
-  return ConversationModel.find({user : userId})
+  return ConversationModel.find({user : userId}).sort({ lastUpdate: -1, _id: -1 })
 }

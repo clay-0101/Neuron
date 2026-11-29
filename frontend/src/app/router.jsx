@@ -1,7 +1,7 @@
 import { createBrowserRouter, redirect } from "react-router-dom";
 import { store } from "../features/auth/state/store.js";
 import { restoreSession } from "../features/auth/api/session.js";
-import { staticConversations, staticMessages } from "../features/chat/data/staticChats.js";
+import { getConversations, getMessages } from "../features/chat/api/conversationApi.js";
 import { LoginPage } from "../features/auth/ui/LoginPage.jsx";
 import { RegisterPage } from "../features/auth/ui/RegisterPage.jsx";
 import { ChatLayout } from "../features/chat/ui/ChatLayout.jsx";
@@ -19,8 +19,7 @@ async function guestLoader() {
 
 async function appLoader() {
   if (!(await restoreSession(store))) return redirect("/login");
-  // TODO: replace with your conversations API call.
-  return { conversations: staticConversations };
+  return { conversations: await getConversations(store) };
 }
 
 async function newChatLoader() {
@@ -30,8 +29,7 @@ async function newChatLoader() {
 
 async function chatLoader({ params }) {
   if (!(await restoreSession(store))) return redirect("/login");
-  // TODO: replace with your messages API call.
-  return staticMessages[params.conversationId] ?? NO_MESSAGES;
+  return getMessages(store, params.conversationId);
 }
 
 export const router = createBrowserRouter([
