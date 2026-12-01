@@ -1,6 +1,4 @@
-import {ChatGroq}  from "@langchain/groq"
 import { config } from "../../config/env.js"
-import { ChatGoogleGenerativeAI } from "@langchain/google-genai"
 import { ChatOpenAI} from "@langchain/openai"
 
 // const model = new ChatGroq({

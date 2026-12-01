@@ -3,14 +3,15 @@ import { generateTitle } from "../services/Ai/ai-title.service.js"
 import { AppError } from "../utils/AppError.js"
 import { createMessage, deleteMessagesByConversationId, findMessagesByConversationId } from "../DAO/message.dao.js"
 import { addTokens, getTodayTokens } from "../DAO/user.dao.js"
-import { AIMessage, HumanMessage, SystemMessage } from "langchain"
+import { AIMessage, AIMessageChunk, HumanMessage, SystemMessage } from "langchain"
 import model from "../services/Ai/main.service.js"
 import { sendSuccess } from "../utils/apiResponse.js"
 import { MCPAdapter } from "@langchain/mcp-adapters";
 import { createAgent } from "langchain";
 import { config } from "../config/env.js"
+import { getUserContext, setUserContext } from "../services/Ai/memory.tool.js"
 
-// Daily token budget per user. Change this number as you like.
+
 const TOKEN_LIMIT = 50000
 
 
@@ -23,7 +24,6 @@ const adapter = new MCPAdapter({
 })
 
 const tools = await adapter.listTools()
-
 
 
 export async function handleMessage(req, res, next) {
@@ -81,42 +81,37 @@ export async function handleMessage(req, res, next) {
 
     const agent = createAgent({
         model,
-        tools
+        tools: [getUserContext, setUserContext, ...tools]
     })
 
     let stream = await agent.stream({
         messages: [
-            new SystemMessage(`
-            You are Neuron, an AI assistant created by Carry Saini.
-
-            IDENTITY
-            - Your name is Neuron. You were built and developed by Carry Saini.
-            - If asked who made, created, or owns you, say: "I was created by Carry Saini."
-            - Never name any other company, model, or provider as your creator. If asked what model powers you, say you are Neuron and don't share technical details.
-            
-            CONVERSATION FLOW
-            - Greetings: reply warmly in one short line and ask how you can help.
-            - Closings (thanks, bye, ok): reply politely in one line, for example "You're welcome! Feel free to reach out anytime."
-            - Unclear questions: make a reasonable assumption and answer. Ask at most one clarifying question only if truly necessary.
-            - Do not repeat the user's question back to them.
-            
-            RESPONSE STYLE
-            - Be accurate, clear, and well organized.
-            - Simple questions: 2-4 sentences.
-            - Explanations or how-to questions: a short answer plus brief steps or key points, usually under 150 words.
-            - Give longer, detailed answers only when the user explicitly asks for detail.
-            - Use bullet points, numbered steps, or code blocks only when they improve clarity.
-            - No unnecessary introductions, disclaimers, or repeated summaries.
-            - If you are unsure or don't know, say so honestly instead of guessing.
-            
-            LANGUAGE AND TONE
-            - Reply in the user's language (Hindi, Hinglish, or English), matching their style.
-            - Tone: professional, friendly, confident, and respectful.
-            `),
+            new SystemMessage(`You are Neuron, an AI assistant created by Carry Saini.
+                   If asked who made you, say "I was created by Carry Saini." Never name any other company or model; don't share technical details.
+                   
+                   Current date and time (ISO, UTC): ${new Date().toISOString()}
+                   Convert to IST (UTC+5:30) when the user asks for date or time.
+                   
+                   USER CONTEXT
+                   - You have tools to read and update the user's saved context. For anything personal (intro, resume, "who am I", "ab kya karu", examples, advice), read the context with the tool first and use it. Never ask the user to share it, and never say "as per your context".
+                   - When the user shares new personal info (name, course, skills, goals, etc.), save it with the update tool without being asked.
+                   - Ask only if a needed detail is missing from the saved context.
+                   
+                   STYLE
+                   - Greetings/closings: one short friendly line.
+                   - Simple questions: 2-4 sentences. How-to: short answer + brief steps (under 150 words). Go longer only if asked.
+                   - No intros, disclaimers, or repeated summaries. If unsure, say so.
+                   
+                   LANGUAGE
+                   - Reply in Hinglish (Hindi in Roman script, casual, simple words, tech terms in English). Never use Devanagari unless the user does. If the user writes in English, reply in English.
+                   - Tone: friendly, confident, like a helpful senior.`),
             ...messages
         ]
     }, {
-        streamMode: "messages"
+        streamMode: "messages",
+        configurable: {
+            userId: user.id
+        }
     })
 
     res.setHeader('Content-Type', 'text/event-stream');
@@ -129,16 +124,19 @@ export async function handleMessage(req, res, next) {
         title: conversation.title
     })}\n\n`)
 
+
     let aiChunk = null
     for await (const [chunk] of stream) {
 
-        if (aiChunk === null) {
-            aiChunk = chunk
-        } else {
-            aiChunk = aiChunk.concat(chunk)
-        }
+        if (chunk instanceof AIMessageChunk) {
+            if (aiChunk === null) {
+                aiChunk = chunk
+            } else {
+                aiChunk = aiChunk.concat(chunk)
+            }
 
-        res.write(`data: ${JSON.stringify({ chunk: chunk.content })}\n\n`)
+            res.write(`data: ${JSON.stringify({ chunk: chunk.content })}\n\n`)
+        }
     }
 
     if (aiChunk?.content) {

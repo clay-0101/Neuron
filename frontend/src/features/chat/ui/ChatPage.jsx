@@ -15,7 +15,7 @@ export function ChatPage() {
     useChat(conversationId, initialMessages);
 
   // NEW: percentage of the daily limit used so far
-  const percent = usage ? (usage.used / usage.limit) * 100 : 0;
+  const percent = usage ? Math.min(100, (usage.used / usage.limit) * 100) : 0;
 
   return (
     <section className="panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl">

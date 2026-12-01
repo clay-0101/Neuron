@@ -65,7 +65,8 @@ export async function clearRefreshToken(id, refreshToken) {
  * @returns {Promise<number>} Tokens used today.
  */
 export async function getTodayTokens(userId) {
-  const today = new Date().toISOString().slice(0, 10);
+  // Today's date in Indian time, e.g. "2026-12-01"
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
   // Reset the counter on the first request of a new day
   await UserModel.updateOne(
