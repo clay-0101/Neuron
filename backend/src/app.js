@@ -6,6 +6,8 @@ import routes from "./routes/index.routes.js";
 import { notFound } from "./middleware/notFound.middleware.js";
 import { errorMiddleware } from "./middleware/error.middleware.js";
 import dns from "node:dns";
+import { connectDatabase } from "./config/db.js";
+
 
 
 dns.setServers(["8.8.8.8", "1.1.1.1"]);
