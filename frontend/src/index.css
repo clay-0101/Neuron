@@ -47,3 +47,33 @@
     scrollbar-color: rgb(255 255 255 / 0.15) transparent;
   }
 }
+
+/* Loading animation for the Neuron logo: slow spin + soft pulse */
+.neuron-loading {
+  animation:
+    neuron-spin 1.6s linear infinite,
+    neuron-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes neuron-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes neuron-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Respect users who prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .neuron-loading {
+    animation: none;
+  }
+}

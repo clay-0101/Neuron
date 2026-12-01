@@ -2,12 +2,16 @@ import { createConversation, deleteConversationById, findConversationById, findC
 import { generateTitle } from "../services/Ai/ai-title.service.js"
 import { AppError } from "../utils/AppError.js"
 import { createMessage, deleteMessagesByConversationId, findMessagesByConversationId } from "../DAO/message.dao.js"
+import { addTokens, getTodayTokens } from "../DAO/user.dao.js"
 import { AIMessage, HumanMessage, SystemMessage } from "langchain"
 import model from "../services/Ai/main.service.js"
 import { sendSuccess } from "../utils/apiResponse.js"
 import { MCPAdapter } from "@langchain/mcp-adapters";
 import { createAgent } from "langchain";
 import { config } from "../config/env.js"
+
+// Daily token budget per user. Change this number as you like.
+const TOKEN_LIMIT = 50000
 
 
 const adapter = new MCPAdapter({
@@ -27,6 +31,12 @@ export async function handleMessage(req, res, next) {
     const { content, conversation: conversationId } = req.body
 
     const user = req.user
+
+    // Stop early if today's token budget is already spent (429 = Too Many Requests)
+    const usedBefore = await getTodayTokens(user.id)
+    if (usedBefore >= TOKEN_LIMIT) {
+        return next(new AppError(429, "Daily limit reached"))
+    }
 
     let conversation = null
 
@@ -138,6 +148,16 @@ export async function handleMessage(req, res, next) {
             conversation: conversation.id
         })
     }
+
+    // Real tokens spent on this reply, as reported by the model provider
+    const tokensUsed = aiChunk?.usage_metadata?.total_tokens ?? 0
+    const updated = await addTokens(user.id, tokensUsed)
+
+    // Final event: tells the frontend how much of the budget is used (for the 90% banner)
+    res.write(`data: ${JSON.stringify({
+        used: updated?.usage?.tokens ?? 0,
+        limit: TOKEN_LIMIT
+    })}\n\n`)
 
     res.end();
 }

@@ -3,14 +3,18 @@ import { meRequest, refreshRequest, getApiErrorMessage } from "../../auth/api/au
 
 const BASE_URL = "/api/v1/conversation";
 
+// Replace the existing responseError function with this one
 async function responseError(response) {
+  let message = "The conversation service is unavailable. Please try again.";
   try {
     const body = await response.json();
-    if (typeof body.message === "string") return new Error(body.message);
+    if (typeof body.message === "string") message = body.message;
   } catch {
-    // Error responses without JSON use the standard message below.
+    // Response was not JSON, so the default message above is used
   }
-  return new Error("The conversation service is unavailable. Please try again.");
+  const error = new Error(message);
+  error.status = response.status; // Needed so the caller can detect 429 (limit reached)
+  return error;
 }
 
 async function refreshSession(store) {
@@ -141,6 +145,7 @@ export async function streamMessage({
   signal,
   onConversation,
   onChunk,
+  onUsage,
 }) {
   const body = { content };
   if (conversationId) body.conversation = conversationId;
@@ -156,13 +161,18 @@ export async function streamMessage({
 
   for await (const event of readServerSentEvents(response.body)) {
     if (event.conversationId) {
+      // First event: which conversation this reply belongs to
       onConversation({
         id: String(event.conversationId),
         title: event.title || "New conversation",
       });
     } else if (Object.hasOwn(event, "chunk")) {
+      // Streamed pieces of the AI reply
       const text = chunkText(event.chunk);
       if (text) onChunk(text);
+    } else if (event.limit) {
+      // Final event: tokens used so far today and the daily limit
+      onUsage?.({ used: event.used, limit: event.limit });
     }
   }
 }

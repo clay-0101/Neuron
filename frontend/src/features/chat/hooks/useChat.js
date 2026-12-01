@@ -3,18 +3,14 @@ import { useNavigate, useRevalidator } from "react-router-dom";
 import { store } from "../../auth/state/store.js";
 import { streamMessage } from "../api/conversationApi.js";
 
-/** Chat state for one screen: messages, streaming and sending.
- * @param {string|undefined} conversationId Active conversation id from the route.
- * @param {Array<{role: string, content: string}>} initialMessages Messages from the route loader.
- * @returns {{messages: Array, sending: boolean, error: string|null, send: Function}} Chat API.
- * @throws {never} Errors are exposed through `error`.
- */
 export function useChat(conversationId, initialMessages) {
   const navigate = useNavigate();
   const { revalidate } = useRevalidator();
   const [messages, setMessages] = useState(initialMessages);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
+  const [usage, setUsage] = useState(null); // NEW: { used, limit } from the server
+  const [limitReached, setLimitReached] = useState(false); // NEW: controls the popup
   const activeId = useRef(conversationId);
   const streamConversationId = useRef(conversationId);
   const sendingRef = useRef(false);
@@ -45,6 +41,7 @@ export function useChat(conversationId, initialMessages) {
           store,
           content: text,
           conversationId: activeId.current,
+          onUsage: setUsage, // NEW: save usage whenever the server sends it
           onConversation: ({ id }) => {
             streamConversationId.current = id;
             activeId.current = id;
@@ -64,7 +61,12 @@ export function useChat(conversationId, initialMessages) {
         });
         revalidate();
       } catch (err) {
-        if (activeId.current === streamConversationId.current) {
+        if (err.status === 429) {
+          // NEW: daily limit reached, so show the popup
+          setLimitReached(true);
+          // NEW: remove the user message and the empty assistant bubble we added
+          setMessages((prev) => prev.slice(0, -2));
+        } else if (activeId.current === streamConversationId.current) {
           setError(err.message || "Something went wrong.");
           setMessages((prev) => prev.filter((m, i) => !(i === prev.length - 1 && m.content === "")));
         }
@@ -76,5 +78,13 @@ export function useChat(conversationId, initialMessages) {
     [conversationId, navigate, revalidate],
   );
 
-  return { messages, sending, error, send };
+  return {
+    messages,
+    sending,
+    error,
+    send,
+    usage, // NEW
+    limitReached, // NEW
+    closeLimit: () => setLimitReached(false), // NEW: closes the popup
+  };
 }

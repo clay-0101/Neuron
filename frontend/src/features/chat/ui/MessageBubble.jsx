@@ -1,5 +1,6 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { LogoMark } from "../../../components/Logo.jsx"; // NEW
 
 const markdownComponents = {
   h1: ({ children }) => <h1 className="mb-3 text-xl font-semibold text-white">{children}</h1>,
@@ -40,13 +41,19 @@ const markdownComponents = {
 
 export function MessageBubble({ message }) {
   const isUser = message.role === "user";
-
+  // animated Neuron logo 
+  if (!isUser && !message.content) {
+    return (
+      <li className="flex justify-start" aria-label="Neuron is thinking">
+        <LogoMark size={28} className="neuron-loading text-white" />
+      </li>
+    );
+  }
   return (
     <li className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
       <div
-        className={`max-w-[85%] break-words rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed ${
-          isUser ? "whitespace-pre-wrap bg-white text-black" : "border border-line bg-white/[0.04] text-white"
-        }`}
+        className={`max-w-[85%] break-words rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed ${isUser ? "whitespace-pre-wrap bg-white text-black" : "border border-line bg-white/[0.04] text-white"
+          }`}
       >
         {isUser ? (
           message.content

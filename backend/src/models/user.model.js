@@ -7,6 +7,11 @@ const userSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true, index: true },
     password: { type: String, required: true, select: false },
     refreshToken: { type: String, default: null, select: false },
+    // Daily AI usage for this user
+    usage: {
+      day: { type: String, default: null }, // date of the last usage, e.g. "2026-12-01"
+      tokens: { type: Number, default: 0 }, // total tokens used on that day
+    },
   },
   { timestamps: true },
 );

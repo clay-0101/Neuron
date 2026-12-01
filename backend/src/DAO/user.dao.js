@@ -59,3 +59,33 @@ export async function clearRefreshToken(id, refreshToken) {
     { new: true },
   ).select("+refreshToken");
 }
+
+/** Returns today's token usage for the user, resetting it on a new day.
+ * @param {string} userId User identifier.
+ * @returns {Promise<number>} Tokens used today.
+ */
+export async function getTodayTokens(userId) {
+  const today = new Date().toISOString().slice(0, 10);
+
+  // Reset the counter on the first request of a new day
+  await UserModel.updateOne(
+    { _id: userId, "usage.day": { $ne: today } },
+    { $set: { "usage.day": today, "usage.tokens": 0 } },
+  );
+
+  const user = await UserModel.findById(userId);
+  return user?.usage?.tokens ?? 0;
+}
+
+/** Adds the tokens spent by one AI reply to the user's daily total.
+ * @param {string} userId User identifier.
+ * @param {number} tokens Tokens to add.
+ * @returns {Promise<import("mongoose").HydratedDocument<unknown>|null>} Updated user.
+ */
+export async function addTokens(userId, tokens) {
+  return UserModel.findByIdAndUpdate(
+    userId,
+    { $inc: { "usage.tokens": tokens } },
+    { new: true },
+  );
+}
